@@ -1,0 +1,7 @@
+Metric,Mean,95% CI,SD
+Attack rate (%),44.03,41.05–47.02,21.41
+Peak prevalence (%),8.90,8.27–9.54,4.54
+Time to peak (days),26.45,24.56–28.34,13.57
+Epidemic duration (days),49.71,47.31–52.12,17.27
+Learning loss (days/student),0.46,0.42–0.49,0.23
+Outbreak probability (%),83.0,77.2–87.6 (Wilson),–

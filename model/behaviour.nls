@@ -1,0 +1,105 @@
+;; =====================================================================
+;; behaviour.nls - sensing, gossip, protective decisions and reporting
+;; Report: Sections 3.5.3-3.5.6 (Eq. 3-9)
+;; =====================================================================
+
+to-report visibly-sick?
+  report state = "Is" and symptom-timer <= 0
+end
+
+;; SENSE: each waking hour a pupil notes whether anyone else in its room is
+;; visibly symptomatic. Salience S_i = share of today's waking hours in which
+;; that happened (input to Eq. 3).
+to sense-environment
+  if sleeping-hour? [ stop ]
+  let r 0
+  foreach room-lists [ people ->
+    if r != 43 and r != 44 and not empty? people [
+      let occupants turtle-set people
+      let n-visible count occupants with [ visibly-sick? ]
+      ask occupants with [ breed != teachers ] [
+        set awake-hours awake-hours + 1
+        if n-visible - (ifelse-value visibly-sick? [ 1 ] [ 0 ]) > 0 [
+          set sick-seen-hours sick-seen-hours + 1
+        ]
+      ]
+    ]
+    set r r + 1
+  ]
+end
+
+;; THINK (daily at 22:00). Two passes so everyone reacts to friends'
+;; values from the same moment (synchronous update).
+to gossip-and-decide
+  ask pupils [
+    let salience ifelse-value awake-hours > 0 [ sick-seen-hours / awake-hours ] [ 0 ]
+    let friends-worry ifelse-value any? link-neighbors [ mean [ worry ] of link-neighbors ] [ 0 ]
+    let event ifelse-value friend-reported? [ 1 ] [ 0 ]
+    ;; Eq. 3
+    set next-worry (1 - worry-update-rate) * worry
+                   + worry-update-rate * (w-salience * salience + w-gossip * friends-worry + w-event * event)
+    ;; Eq. 4: peer norm = share of friends protective today
+    set next-norm ifelse-value any? link-neighbors [ mean [ protect-value ] of link-neighbors ] [ 0 ]
+  ]
+  ask pupils [
+    set worry next-worry
+    ;; Eq. 7
+    ifelse protective? [ set fatigue fatigue + fatigue-rate ] [ set fatigue fatigue * (1 - fatigue-decay) ]
+    decide-protection
+    set awake-hours 0
+    set sick-seen-hours 0
+    set friend-reported? false
+  ]
+  ask teachers [
+    let p ifelse-value mandate-active? [ max list teacher-protect-prob compliance ] [ teacher-protect-prob ]
+    set protective? random-float 1 < p
+  ]
+end
+
+to decide-protection
+  let p 0
+  if adaptive-behaviour? [
+    ;; Eq. 5: utility of protecting
+    let u (w-risk * anxiety * worry) + (peer-influence * conformity * next-norm)
+          - (w-fatigue * fatigue) - protection-cost
+    ;; Eq. 6: logistic choice
+    set p 1 / (1 + exp (0 - steepness * u))
+  ]
+  if mandate-active? [
+    let required min list 1 (compliance + (ifelse-value prefect-nearby? [ prefect-boost ] [ 0 ]))
+    set p max list p required
+  ]
+  set protective? random-float 1 < p
+end
+
+;; ACT (daily at 06:00, morning roll call): symptomatic pupils report or conceal.
+to decide-reporting
+  ask teachers with [ visibly-sick? ] [
+    if random-float 1 < teacher-report-prob [ go-isolate ]
+  ]
+  ask pupils with [ visibly-sick? and not reported? ] [
+    let days-away ifelse-value isolation-policy? [ isolation-days ] [ rest-days ]
+    let cost academic-pressure * exam-pressure * days-away / 7    ; Eq. 8
+    let q base-report-prob * max list 0 (1 - cost)                ; Eq. 9
+    ifelse random-float 1 < q [ report-sick ] [ set concealing? true ]
+  ]
+  ;; G4: temperature check at breakfast catches some concealers
+  if screening-active? [
+    ask pupils with [ state = "Is" and concealing? ] [
+      if random-float 1 < screening-detection [ report-sick ]
+    ]
+  ]
+  set concealment-days concealment-days + count pupils with [ concealing? ]
+end
+
+to report-sick
+  set reported? true
+  set concealing? false
+  ask link-neighbors [ set friend-reported? true ]
+  ifelse isolation-policy? [
+    go-isolate
+  ] [
+    set resting? true
+    set rest-timer rest-days * 24
+  ]
+end

@@ -1,0 +1,84 @@
+<experiments>
+  <experiment name="E2-policy-x-compliance" repetitions="50" runMetricsEveryStep="false">
+    <setup>random-seed behaviorspace-run-number
+setup</setup>
+    <go>go</go>
+    <timeLimit steps="1440"/>
+    <metric>attack-rate</metric>
+    <metric>peak-prevalence</metric>
+    <metric>day-of-peak</metric>
+    <metric>epidemic-duration</metric>
+    <metric>major-outbreak?</metric>
+    <metric>number-of-waves</metric>
+    <metric>learning-loss</metric>
+    <metric>mean-protection</metric>
+    <metric>concealment-days</metric>
+    <metric>share-dorm</metric>
+    <metric>share-class</metric>
+    <metric>share-dining</metric>
+    <metric>share-surau</metric>
+    <metric>share-field</metric>
+    <metric>breaker-activations</metric>
+    <metric>index-secondary-cases</metric>
+    <metric>daily-prevalence</metric>
+    <metric>daily-protection</metric>
+    <metric>daily-S</metric>
+    <metric>daily-E</metric>
+    <metric>daily-I</metric>
+    <metric>daily-Q</metric>
+    <metric>daily-R</metric>
+    <enumeratedValueSet variable="transmission-prob">
+      <value value="0.0097"/>
+    </enumeratedValueSet>
+    <enumeratedValueSet variable="protection-efficacy">
+      <value value="0.3"/>
+    </enumeratedValueSet>
+    <enumeratedValueSet variable="peer-influence">
+      <value value="0.5"/>
+    </enumeratedValueSet>
+    <enumeratedValueSet variable="compliance">
+      <value value="0.25"/>
+      <value value="0.5"/>
+      <value value="0.75"/>
+      <value value="1.0"/>
+    </enumeratedValueSet>
+    <enumeratedValueSet variable="isolation-days">
+      <value value="5"/>
+    </enumeratedValueSet>
+    <enumeratedValueSet variable="exam-pressure">
+      <value value="0.5"/>
+    </enumeratedValueSet>
+    <enumeratedValueSet variable="cb-threshold">
+      <value value="2"/>
+    </enumeratedValueSet>
+    <enumeratedValueSet variable="cb-duration">
+      <value value="7"/>
+    </enumeratedValueSet>
+    <enumeratedValueSet variable="initial-immune">
+      <value value="0.1"/>
+    </enumeratedValueSet>
+    <enumeratedValueSet variable="index-cases">
+      <value value="2"/>
+    </enumeratedValueSet>
+    <enumeratedValueSet variable="max-days">
+      <value value="60"/>
+    </enumeratedValueSet>
+    <enumeratedValueSet variable="policy">
+      <value value="&quot;G0 Baseline&quot;"/>
+      <value value="&quot;G1 Isolation&quot;"/>
+      <value value="&quot;G2 Mask mandate&quot;"/>
+      <value value="&quot;G3 Cohorting&quot;"/>
+      <value value="&quot;G4 Screening&quot;"/>
+      <value value="&quot;G5 Circuit-breaker&quot;"/>
+    </enumeratedValueSet>
+    <enumeratedValueSet variable="adaptive-behaviour?">
+      <value value="true"/>
+    </enumeratedValueSet>
+    <enumeratedValueSet variable="color-by">
+      <value value="&quot;disease state&quot;"/>
+    </enumeratedValueSet>
+    <enumeratedValueSet variable="show-friendships?">
+      <value value="false"/>
+    </enumeratedValueSet>
+  </experiment>
+</experiments>

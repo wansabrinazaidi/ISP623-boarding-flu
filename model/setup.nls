@@ -1,0 +1,234 @@
+;; =====================================================================
+;; setup.nls - constants, school layout, agents and friendship network
+;; Report: Section 3 (Tables 3.1-3.3) and Section 4 (Figure 4.1, Table 4.1)
+;; =====================================================================
+
+;; Room ids used everywhere in the model:
+;;   0-9   boys' dorm rooms B1-B10      10-19 girls' dorm rooms G1-G10
+;;   20-39 classrooms 1A-5D (20 + (form - 1) * 4 + class)
+;;   40 dining hall   41 surau   42 field   43 sick bay   44 off campus (teachers at home)
+;;   45-49 dining-hall shifts for Forms 1-5, 50-54 surau shifts (only used when cohorting)
+to-report n-room-ids
+  report 55
+end
+
+;; Fixed parameters that are not sliders (report Table 3.3).
+;; Durations are in ticks: 1 tick = 1 hour.
+to setup-constants
+  set latent-min 12                    ; T_E ~ U(0.5, 1.5) days (not yet infectious)
+  set latent-max 36
+  set presymptomatic-ticks 24          ; symptomatic cases shed virus 1 day before symptoms [Carrat 2008]
+  set infectious-min 96                ; T_I ~ U(4, 6) days
+  set infectious-max 144
+  set prob-symptomatic 0.67            ; pi_s
+  set asymptomatic-infectiousness 0.5  ; iota_a
+
+  set worry-update-rate 0.3            ; lambda      (Eq. 3)
+  set w-salience 0.5                   ; omega_s
+  set w-gossip 0.3                     ; omega_g
+  set w-event 0.2                      ; omega_e
+  set w-risk 1.0                       ; w_R         (Eq. 5)
+  set w-fatigue 0.8                    ; w_F
+  set protection-cost 0.5              ; kappa
+  set steepness 6                      ; gamma       (Eq. 6)
+  set fatigue-rate 0.05                ; phi         (Eq. 7)
+  set fatigue-decay 0.1                ; rho
+
+  set base-report-prob 0.5             ; q_0         (Eq. 9)
+  set rest-days 3                      ; days excused from class under G0
+  set screening-detection 0.7          ; G4 temperature check
+  set prefect-boost 0.15               ; extra compliance near a prefect (G2/G5)
+  set teacher-protect-prob 0.5
+  set teacher-report-prob 0.9
+
+  ;; Hourly timetable, index = hour of day (report Figure 4.2)
+  set weekday-plan (sentence
+    n-values 5 [ "sleep" ]             ; 00-04
+    "surau" "dining"                   ; 05, 06
+    n-values 6 [ "class" ]             ; 07-12
+    "dining" "dorm" "dorm"             ; 13, 14-15
+    "field" "field" "dorm"             ; 16-17, 18
+    "dining" "surau" "prep" "prep"     ; 19, 20, 21-22
+    "sleep")                           ; 23
+  set weekend-plan (sentence
+    n-values 7 [ "sleep" ]             ; 00-06
+    "dining"                           ; 07
+    n-values 4 [ "field" ]             ; 08-11
+    "dining"                           ; 12
+    n-values 5 [ "dorm" ]              ; 13-17
+    "surau" "dining"                   ; 18, 19
+    n-values 3 [ "dorm" ]              ; 20-22
+    "sleep")                           ; 23
+end
+
+;; ---------------------------------------------------------------- world
+to setup-world
+  ask patches [
+    set zone "ground"
+    set room-id -1
+    set pcolor 59
+  ]
+  set room-patches n-values n-room-ids [ no-patches ]
+  foreach range 10 [ i ->
+    make-room i        (2 + (i mod 5) * 7)  (38 + floor (i / 5) * 6) 6 5 "dorm" 97
+    make-room (10 + i) (44 + (i mod 5) * 7) (38 + floor (i / 5) * 6) 6 5 "dorm" 137
+  ]
+  foreach range 20 [ i ->
+    make-room (20 + i) (2 + (i mod 4) * 6) (4 + floor (i / 4) * 5) 5 4 "class" 47
+  ]
+  make-room 40 30 18 20 12 "dining" 27
+  make-room 41 30 4 20 11 "surau" 7
+  make-room 42 53 4 26 26 "field" 67
+  make-room 43 70 31 9 5 "sickbay" 117
+  ;; cohort shifts use the same physical hall but are separate mixing groups
+  foreach [ 1 2 3 4 5 ] [ f ->
+    set room-patches replace-item (44 + f) room-patches (item 40 room-patches)
+    set room-patches replace-item (49 + f) room-patches (item 41 room-patches)
+  ]
+  label-zones
+end
+
+to make-room [ id x0 y0 w h zone-name col ]
+  let ps patches with [ pxcor >= x0 and pxcor < x0 + w and pycor >= y0 and pycor < y0 + h ]
+  ask ps [
+    set zone zone-name
+    set room-id id
+    set pcolor col
+  ]
+  set room-patches replace-item id room-patches ps
+end
+
+to label-zones
+  ask patches [ set plabel-color black ]
+  ask patch 24 51 [ set plabel "Boys' hostel" ]
+  ask patch 66 51 [ set plabel "Girls' hostel" ]
+  ask patch 24 31 [ set plabel "Classrooms (Forms 1 to 5)" ]
+  ask patch 43 24 [ set plabel "Dining hall" ]
+  ask patch 42 10 [ set plabel "Surau" ]
+  ask patch 69 17 [ set plabel "Field" ]
+  ask patch 78 33 [ set plabel "Sick bay" ]
+end
+
+;; ---------------------------------------------------------------- agents
+to setup-agents
+  set-default-shape students "circle"
+  set-default-shape prefects "square"
+  set-default-shape teachers "person"
+
+  ;; 400 pupils: 5 forms x 2 genders x 40. Each form/gender group fills two
+  ;; dorm rooms of 20 and is spread evenly over the form's 4 classes.
+  foreach [ 1 2 3 4 5 ] [ f ->
+    foreach [ "M" "F" ] [ g ->
+      foreach range 40 [ n ->
+        create-students 1 [
+          set form f
+          set gender g
+          set my-dorm (ifelse-value g = "M" [ 0 ] [ 10 ]) + (f - 1) * 2 + floor (n / 20)
+          set my-class 20 + (f - 1) * 4 + (n mod 4)
+          init-pupil-traits
+        ]
+      ]
+    ]
+  ]
+  ask n-of 15 students with [ form = 4 ] [ become-prefect ]
+  ask n-of 15 students with [ form = 5 ] [ become-prefect ]
+  set pupils turtles with [ breed != teachers ]
+
+  ;; 20 day teachers; each teaching period goes to a random class of any form
+  create-teachers 20 [
+    set form 0
+    set gender "-"
+    set my-dorm 44
+    set my-class -1
+    set timetable n-values 6 [ 20 + random 20 ]
+    set anxiety 0.5
+    set conformity 0.5
+    set academic-pressure 0
+    set size 1.6
+  ]
+
+  ask turtles [ init-common-state ]
+  ask pupils [
+    set prefect-nearby? any? prefects with [ my-dorm = [ my-dorm ] of myself or my-class = [ my-class ] of myself ]
+  ]
+  ask teachers [ set prefect-nearby? false ]
+end
+
+to init-pupil-traits
+  set anxiety random-beta 2 2
+  set conformity random-beta 2 2
+  set academic-pressure (ifelse-value
+    form = 5 [ random-beta 5 2 ]   ; SPM year
+    form = 4 [ random-beta 3 3 ]
+    [ random-beta 2 5 ])
+  set size 1
+end
+
+to become-prefect
+  set breed prefects
+  set anxiety random-beta 3 2
+  set conformity 0.8
+  set size 1.3
+end
+
+to init-common-state
+  set room -1
+  set state "S"
+  set disease-timer 0
+  set iso-timer 0
+  set resting? false
+  set rest-timer 0
+  set reported? false
+  set concealing? false
+  set symptom-timer 0
+  set ever-infected? false
+  set newly-exposed? false
+  set infector nobody
+  set secondary-cases 0
+  set index-case? false
+  set worry 0
+  set fatigue 0
+  set protective? false
+  set awake-hours 0
+  set sick-seen-hours 0
+  set friend-reported? false
+  set next-worry 0
+  set next-norm 0
+end
+
+;; Beta(a, b) sample built from two gamma samples
+to-report random-beta [ a b ]
+  let x random-gamma a 1
+  let y random-gamma b 1
+  report x / (x + y)
+end
+
+;; ---------------------------------------------------------------- network
+;; Friendship links carry gossip and peer norms only (report Section 4.4).
+to setup-network
+  ask pupils [
+    let me self
+    create-links-with n-of 3 other pupils with [ my-dorm = [ my-dorm ] of me ]
+    create-links-with n-of 2 other pupils with [ my-class = [ my-class ] of me ]
+    create-links-with n-of 1 other pupils
+  ]
+  ask prefects [
+    let f form
+    create-links-with n-of 4 pupils with [ form < f ]
+  ]
+  ask links [
+    set color gray + 2
+    set hidden? not show-friendships?
+  ]
+end
+
+;; ---------------------------------------------------------------- disease seed
+to setup-disease
+  ask n-of (round (initial-immune * count turtles)) turtles [ set state "R" ]
+  set initial-susceptible count turtles with [ state = "S" ]
+  let candidates pupils with [ state = "S" ]
+  ask n-of (min list index-cases count candidates) candidates [
+    set index-case? true
+    become-exposed
+  ]
+end

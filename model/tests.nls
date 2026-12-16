@@ -1,0 +1,131 @@
+;; =====================================================================
+;; tests.nls - verification tests (report Section 5.6, Table 5.3)
+;; Press "run tests" or type run-verification-tests in the Command Center.
+;; Each test changes some sliders, runs the model and prints PASS/FAIL.
+;; Slider values are restored at the end.
+;; =====================================================================
+
+to run-verification-tests
+  let saved (list transmission-prob protection-efficacy index-cases initial-immune
+                  policy adaptive-behaviour? max-days peer-influence)
+  print "=== Verification tests (report Table 5.3) ==="
+  set policy "G0 Baseline"
+  set adaptive-behaviour? true
+  set max-days 60
+
+  ;; T1: with beta = 0 nobody except the index cases is ever infected
+  set transmission-prob 0
+  setup
+  run-until-done
+  print-test "T1 no transmission (beta = 0)" (count turtles with [ ever-infected? ] = count turtles with [ index-case? ])
+
+  ;; T2: perfect protection worn by everyone stops transmission
+  set transmission-prob 0.0097
+  set protection-efficacy 1
+  setup
+  set force-protection? true
+  ask turtles [ set protective? true ]
+  run-until-done
+  print-test "T2 perfect protection (eps = 1, all protective)" (count turtles with [ ever-infected? ] = count turtles with [ index-case? ])
+  set protection-efficacy item 1 saved
+
+  ;; T3: without index cases everyone stays susceptible or immune
+  set index-cases 0
+  setup
+  run-until-done
+  print-test "T3 no seed (index-cases = 0)" (not any? turtles with [ ever-infected? ])
+  set index-cases item 2 saved
+
+  ;; T4: S + E + Is + Ia + Q + R = N at every tick of a full baseline run
+  setup
+  print-test "T4 conservation of agents (full run)" conservation-holds-over-run
+
+  ;; T5: at 09:00 on a weekday every healthy pupil is in a classroom
+  setup
+  repeat 10 [ go ]
+  print-test "T5 timetable (Monday 09:00 in class)"
+    (all? pupils with [ state != "Q" and not resting? ] [ room >= 20 and room < 40 ])
+
+  ;; T6: sampled latent and infectious durations have the intended means
+  let latent-mean (mean n-values 1000 [ draw-latent-ticks ]) / 24
+  let infectious-mean (mean n-values 1000 [ draw-infectious-ticks ]) / 24
+  print (word "T6 durations: mean latent = " precision latent-mean 2
+              " d (target 1.0), mean infectious = " precision infectious-mean 2 " d (target 5.0)")
+
+  ;; T7: R0 estimate = mean secondary cases of one index case in a fully
+  ;; susceptible school with no behavioural response (100 short runs)
+  set index-cases 1
+  set initial-immune 0
+  set adaptive-behaviour? false
+  set max-days 10
+  let secondary []
+  repeat 100 [
+    setup
+    run-until-done
+    set secondary lput index-secondary-cases secondary
+  ]
+  print (word "T7 R0 estimate = " precision mean secondary 2
+              " (95% CI +/- " precision (1.98 * standard-deviation secondary / sqrt 100) 2 "; target about 1.8)")
+
+  ;; T8: the same random seed reproduces exactly the same run
+  set index-cases item 2 saved
+  set initial-immune item 3 saved
+  set adaptive-behaviour? true
+  set max-days 60
+  random-seed 623
+  setup
+  run-until-done
+  let first-ar attack-rate
+  let first-end ticks
+  random-seed 623
+  setup
+  run-until-done
+  print-test "T8 reproducibility (same seed -> identical run)" (attack-rate = first-ar and ticks = first-end)
+
+  ;; T9: with adaptive behaviour off and no mandate, no pupil protects
+  set adaptive-behaviour? false
+  set index-cases item 2 saved
+  set initial-immune item 3 saved
+  set max-days 20
+  setup
+  run-until-done
+  print-test "T9 behaviour off -> no protection" (mean-protection = 0)
+
+  ;; restore sliders
+  set transmission-prob item 0 saved
+  set protection-efficacy item 1 saved
+  set index-cases item 2 saved
+  set initial-immune item 3 saved
+  set policy item 4 saved
+  set adaptive-behaviour? item 5 saved
+  set max-days item 6 saved
+  set peer-influence item 7 saved
+  setup
+  print "=== Tests finished; model reset with your slider values ==="
+end
+
+;; Runs the model until go would stop.
+to run-until-done
+  while [ not finished? ] [
+    go
+    if force-protection? [ ask turtles [ set protective? true ] ]
+  ]
+end
+
+;; Same as run-until-done, but checks conservation after every tick.
+to-report conservation-holds-over-run
+  let ok? true
+  while [ not finished? ] [
+    go
+    if not conserved? [ set ok? false ]
+  ]
+  report ok?
+end
+
+to-report conserved?
+  report sum map [ s -> count turtles with [ state = s ] ] [ "S" "E" "Is" "Ia" "Q" "R" ] = count turtles
+end
+
+to print-test [ test-name passed? ]
+  print (word (ifelse-value passed? [ "PASS  " ] [ "FAIL  " ]) test-name)
+end

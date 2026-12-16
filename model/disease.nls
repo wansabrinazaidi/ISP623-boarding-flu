@@ -1,0 +1,141 @@
+;; =====================================================================
+;; disease.nls - contacts, transmission and SEIR progression
+;; Report: Sections 3.5.1-3.5.2 (Eq. 1-2), Table 4.2, Figure 3.2
+;; =====================================================================
+
+;; Contacts drawn per hour in room r (k_L, report Table 4.2)
+to-report room-contacts [ r ]
+  if r < 20 [ report ifelse-value sleeping-hour? [ 1 ] [ 3 ] ]   ; dormitory
+  if r < 40 [ report 4 ]                                         ; classroom / prep
+  if r = 40 or (r >= 45 and r <= 49) [ report 6 ]                ; dining hall
+  if r = 41 or r >= 50 [ report 2 ]                              ; surau
+  if r = 42 [ report 2 ]                                         ; field
+  report 0                                                       ; sick bay, off campus
+end
+
+;; Location risk multiplier (m_L)
+to-report room-risk [ r ]
+  if r < 40 [ report 1.0 ]
+  if r = 42 [ report 0.3 ]
+  report 0.8
+end
+
+to-report contagious?
+  report state = "Is" or state = "Ia"
+end
+
+to-report infectiousness
+  report ifelse-value state = "Is" [ 1 ] [ asymptomatic-infectiousness ]
+end
+
+to-report protect-value
+  report ifelse-value protective? [ 1 ] [ 0 ]
+end
+
+;; Synchronous transmission: exposures are only marked here and applied
+;; after every room has been processed, so NetLogo's random ask order
+;; cannot let someone infected this hour infect others in the same hour.
+to transmit
+  let hot-rooms remove-duplicates [ room ] of turtles with [ contagious? ]
+  foreach hot-rooms [ r ->
+    let k room-contacts r
+    if k > 0 [
+      let m room-risk r
+      let occupants turtle-set item r room-lists
+      let n-others count occupants - 1
+      ask occupants with [ state = "S" ] [
+        let my-factor 1 - protection-efficacy * protect-value
+        let sources (n-of (min list k n-others) other occupants) with [ contagious? ]
+        if any? sources [
+          let escape 1
+          ask sources [
+            ;; Eq. 1: p_ij = beta * m_L * iota_j * (1 - eps P_i)(1 - eps P_j)
+            set escape escape * (1 - transmission-prob * m * infectiousness
+                                     * (1 - protection-efficacy * protect-value) * my-factor)
+          ]
+          ;; Eq. 2
+          if random-float 1 < 1 - escape [
+            set newly-exposed? true
+            set infector one-of sources
+            count-infection-location r
+          ]
+        ]
+      ]
+    ]
+  ]
+  ask turtles with [ newly-exposed? ] [
+    set newly-exposed? false
+    if infector != nobody [ ask infector [ set secondary-cases secondary-cases + 1 ] ]
+    become-exposed
+  ]
+end
+
+to count-infection-location [ r ]
+  (ifelse
+    r < 20 [ set inf-dorm inf-dorm + 1 ]
+    r < 40 [ set inf-class inf-class + 1 ]
+    r = 40 or (r >= 45 and r <= 49) [ set inf-dining inf-dining + 1 ]
+    r = 42 [ set inf-field inf-field + 1 ]
+    [ set inf-surau inf-surau + 1 ])
+end
+
+to-report draw-latent-ticks
+  report latent-min + random (latent-max - latent-min + 1)
+end
+
+to-report draw-infectious-ticks
+  report infectious-min + random (infectious-max - infectious-min + 1)
+end
+
+to become-exposed
+  set state "E"
+  set ever-infected? true
+  set disease-timer draw-latent-ticks
+end
+
+to become-infectious
+  set state ifelse-value random-float 1 < prob-symptomatic [ "Is" ] [ "Ia" ]
+  set disease-timer draw-infectious-ticks
+  ;; the first day of a symptomatic infection is pre-symptomatic: contagious but not yet visibly ill
+  set symptom-timer ifelse-value state = "Is" [ presymptomatic-ticks ] [ 0 ]
+  set reported? false
+  set concealing? false
+end
+
+;; Isolated agents (Q) leave only when both the infection and the
+;; isolation period are over.
+to progress-disease
+  ask turtles with [ state != "S" and state != "R" ] [
+    set disease-timer disease-timer - 1
+    if symptom-timer > 0 [ set symptom-timer symptom-timer - 1 ]
+    (ifelse
+      state = "E" [
+        if disease-timer <= 0 [ become-infectious ]
+      ]
+      state = "Q" [
+        set iso-timer iso-timer - 1
+        if disease-timer <= 0 and iso-timer <= 0 [ recover ]
+      ]
+      [
+        if disease-timer <= 0 [ recover ]
+      ])
+  ]
+  ask turtles with [ resting? ] [
+    set rest-timer rest-timer - 1
+    if rest-timer <= 0 [ set resting? false ]
+  ]
+end
+
+to recover
+  set state "R"
+  set resting? false
+  set concealing? false
+end
+
+to go-isolate
+  set state "Q"
+  set iso-timer ifelse-value breed = teachers [ 0 ] [ isolation-days * 24 ]
+  set resting? false
+  set concealing? false
+  set reported? true
+end

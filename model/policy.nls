@@ -1,0 +1,62 @@
+;; =====================================================================
+;; policy.nls - school governance strategies G0-G5
+;; Report: Section 8.1 (Table 8.1)
+;; =====================================================================
+
+to setup-policy
+  set breaker-on? false
+  set breaker-days-left 0
+  set breaker-activations 0
+  set manual-mandate? false
+  apply-policy-flags
+end
+
+;; Runs every tick so the policy chooser can be changed while the model runs.
+to run-policy-controller
+  if hour = 6 and policy = "G5 Circuit-breaker" [ update-circuit-breaker ]
+  apply-policy-flags
+end
+
+to apply-policy-flags
+  set isolation-policy? policy != "G0 Baseline"
+  set mandate-active? manual-mandate? or policy = "G2 Mask mandate"
+                      or (policy = "G5 Circuit-breaker" and breaker-on?)
+  set cohorting-active? policy = "G3 Cohorting"
+                        or (policy = "G5 Circuit-breaker" and breaker-on?)
+  set screening-active? policy = "G4 Screening"
+end
+
+;; G5: checked once a day. When the share of pupils in the sick bay reaches
+;; cb-threshold (%), the mask mandate and cohorting switch on for cb-duration
+;; days, then switch off (they can trip again the next day).
+to update-circuit-breaker
+  let load sickbay-load
+  ifelse breaker-on? [
+    set breaker-days-left breaker-days-left - 1
+    if breaker-days-left <= 0 [ set breaker-on? false ]
+  ] [
+    if load >= cb-threshold [
+      set breaker-on? true
+      set breaker-days-left cb-duration
+      set breaker-activations breaker-activations + 1
+    ]
+  ]
+end
+
+;; Interface buttons -------------------------------------------------------
+
+to activate-mandate-now
+  set manual-mandate? true
+  apply-policy-flags
+  ask pupils [ decide-protection ]
+end
+
+to introduce-case
+  let candidates pupils with [ state = "S" ]
+  if any? candidates [
+    ask one-of candidates [
+      set index-case? true
+      become-exposed
+    ]
+  ]
+end

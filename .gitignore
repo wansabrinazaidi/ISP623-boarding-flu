@@ -1,0 +1,17 @@
+# Office lock/temp files
+~$*
+*.tmp
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+
+# NetLogo backup files
+*.nlogo~
+*.nls~
+
+# OS
+Thumbs.db
+desktop.ini
+.DS_Store

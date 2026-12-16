@@ -1,0 +1,212 @@
+;; =====================================================================
+;; metrics.nls - counters and reporters for plots, monitors and BehaviorSpace
+;; Report: Section 6.1 (Table 6.1)
+;; =====================================================================
+
+to setup-metrics
+  set peak-infectious 0
+  set peak-day 0
+  set last-active-tick 0
+  set absent-student-days 0
+  set concealment-days 0
+  set inf-dorm 0
+  set inf-class 0
+  set inf-dining 0
+  set inf-surau 0
+  set inf-field 0
+  set daily-S []
+  set daily-E []
+  set daily-I []
+  set daily-Q []
+  set daily-R []
+  set daily-prevalence []
+  set daily-protection []
+end
+
+to update-metrics
+  let n-inf infectious-count
+  if n-inf > peak-infectious [
+    set peak-infectious n-inf
+    set peak-day day
+  ]
+  if any? turtles with [ member? state [ "E" "Is" "Ia" "Q" ] ] [ set last-active-tick ticks ]
+  ;; learning loss: pupils missing the first lesson of a school day
+  if hour = 7 and not weekend? [
+    set absent-student-days absent-student-days + count pupils with [ state = "Q" or resting? ]
+  ]
+  if hour = 23 [ record-day ]
+end
+
+to record-day
+  set daily-S lput (count turtles with [ state = "S" ]) daily-S
+  set daily-E lput (count turtles with [ state = "E" ]) daily-E
+  set daily-I lput (count turtles with [ contagious? ]) daily-I
+  set daily-Q lput (count turtles with [ state = "Q" ]) daily-Q
+  set daily-R lput (count turtles with [ state = "R" ]) daily-R
+  set daily-prevalence lput pct-infectious daily-prevalence
+  set daily-protection lput pct-protective daily-protection
+end
+
+;; ---------------------------------------------------------------- live indicators
+to-report infectious-count
+  report count turtles with [ contagious? or (state = "Q" and disease-timer > 0) ]
+end
+
+to-report pct-state [ s ]
+  report 100 * count turtles with [ state = s ] / count turtles
+end
+
+to-report pct-S
+  report pct-state "S"
+end
+
+to-report pct-E
+  report pct-state "E"
+end
+
+to-report pct-I
+  report 100 * count turtles with [ contagious? ] / count turtles
+end
+
+to-report pct-Q
+  report pct-state "Q"
+end
+
+to-report pct-R
+  report pct-state "R"
+end
+
+to-report pct-infectious
+  report 100 * infectious-count / count turtles
+end
+
+to-report pct-protective
+  report 100 * count pupils with [ protective? ] / count pupils
+end
+
+to-report sickbay-load
+  report 100 * count pupils with [ state = "Q" ] / count pupils
+end
+
+;; ---------------------------------------------------------------- BehaviorSpace outputs
+to-report attack-rate
+  report 100 * count turtles with [ ever-infected? ] / max list 1 initial-susceptible
+end
+
+to-report peak-prevalence
+  report 100 * peak-infectious / count turtles
+end
+
+to-report day-of-peak
+  report peak-day
+end
+
+to-report epidemic-duration
+  report last-active-tick / 24
+end
+
+to-report major-outbreak?
+  report attack-rate > 10
+end
+
+to-report learning-loss
+  report absent-student-days / count pupils
+end
+
+to-report mean-protection
+  report ifelse-value empty? daily-protection [ 0 ] [ mean daily-protection ]
+end
+
+to-report infections-total
+  report inf-dorm + inf-class + inf-dining + inf-surau + inf-field
+end
+
+to-report location-share [ n ]
+  report ifelse-value infections-total > 0 [ 100 * n / infections-total ] [ 0 ]
+end
+
+to-report share-dorm
+  report location-share inf-dorm
+end
+
+to-report share-class
+  report location-share inf-class
+end
+
+to-report share-dining
+  report location-share inf-dining
+end
+
+to-report share-surau
+  report location-share inf-surau
+end
+
+to-report share-field
+  report location-share inf-field
+end
+
+;; Mean number of people infected by the index case(s); used for R0 calibration (test T7)
+to-report index-secondary-cases
+  let seeds turtles with [ index-case? ]
+  report ifelse-value any? seeds [ mean [ secondary-cases ] of seeds ] [ 0 ]
+end
+
+;; Counts prevalence peaks that rise and then fall by at least 1 percentage
+;; point (prominence >= 1% of N) and are at least 7 days apart.
+to-report number-of-waves
+  let waves 0
+  let rising? true
+  let trough 0
+  let crest 0
+  let crest-day 0
+  let last-wave-day -1000
+  let d 0
+  foreach daily-prevalence [ v ->
+    ifelse rising? [
+      if v > crest [
+        set crest v
+        set crest-day d
+      ]
+      if crest - trough >= 1 and v <= crest - 1 [
+        if crest-day - last-wave-day >= 7 [
+          set waves waves + 1
+          set last-wave-day crest-day
+        ]
+        set rising? false
+        set trough v
+      ]
+    ] [
+      if v < trough [ set trough v ]
+      if v >= trough + 1 [
+        set rising? true
+        set crest v
+        set crest-day d
+      ]
+    ]
+    set d d + 1
+  ]
+  ;; a wave still at its crest when the run ended also counts
+  if rising? and crest - trough >= 1 and crest-day - last-wave-day >= 7 [ set waves waves + 1 ]
+  report waves
+end
+
+;; ---------------------------------------------------------------- colours
+to recolor-agents
+  ask turtles [
+    (ifelse
+      color-by = "protection" [ set color ifelse-value protective? [ blue ] [ gray + 2 ] ]
+      color-by = "worry" [ set color scale-color red worry 1 0 ]
+      [ set color state-color ])
+  ]
+  ask links [ set hidden? not show-friendships? ]
+end
+
+to-report state-color
+  report (ifelse-value
+    state = "S" [ gray - 2 ]
+    state = "E" [ yellow ]
+    state = "Is" [ red ]
+    state = "Ia" [ orange ]
+    state = "Q" [ violet ]
+    [ blue ])
+end

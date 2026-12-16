@@ -1,0 +1,37 @@
+policy,setting,restriction-days,attack-rate,learning-loss
+G1 Isolation,χ = 0.75,0.0,16.92,0.32
+G1 Isolation,χ = 1,0.0,18.86,0.36
+G1 Isolation,χ = 0.5,0.0,19.1,0.36
+G1 Isolation,χ = 0.25,0.0,22.62,0.43
+G0 Baseline,χ = 0.75,0.0,37.76,0.39
+G0 Baseline,χ = 0.5,0.0,45.77,0.47
+G0 Baseline,χ = 1,0.0,45.93,0.48
+G0 Baseline,χ = 0.25,0.0,46.67,0.48
+G5 Circuit-breaker,"T = 5%, H = 3 d",0.66,18.06,0.36
+G5 Circuit-breaker,"T = 5%, H = 7 d",1.68,19.89,0.38
+G5 Circuit-breaker,"T = 5%, H = 14 d",3.36,18.01,0.35
+G5 Circuit-breaker,χ = 1,4.48,9.02,0.17
+G5 Circuit-breaker,"T = 2%, H = 3 d",4.92,11.58,0.21
+G5 Circuit-breaker,χ = 0.75,5.74,8.49,0.17
+G5 Circuit-breaker,"T = 2%, H = 7 d",6.3,10.97,0.21
+G5 Circuit-breaker,"T = 1%, H = 3 d",7.8,6.4,0.12
+G5 Circuit-breaker,χ = 0.5,7.98,11.7,0.23
+G5 Circuit-breaker,"T = 2%, H = 14 d",8.4,9.07,0.17
+G5 Circuit-breaker,"T = 1%, H = 7 d",9.66,6.29,0.12
+G5 Circuit-breaker,χ = 0.25,10.08,15.75,0.31
+G5 Circuit-breaker,"T = 1%, H = 14 d",11.76,5.79,0.11
+G5 Circuit-breaker,"T = 0.5%, H = 3 d",12.48,6.12,0.12
+G5 Circuit-breaker,"T = 0.5%, H = 7 d",14.14,4.86,0.09
+G5 Circuit-breaker,"T = 0.5%, H = 14 d",17.92,3.83,0.08
+G2 Mask mandate,χ = 1,60.0,1.7,0.03
+G2 Mask mandate,χ = 0.75,60.0,2.01,0.04
+G2 Mask mandate,χ = 0.5,60.0,3.21,0.06
+G4 Screening,χ = 0.75,60.0,4.44,0.1
+G4 Screening,χ = 1,60.0,4.98,0.11
+G4 Screening,χ = 0.25,60.0,5.53,0.12
+G4 Screening,χ = 0.5,60.0,5.54,0.12
+G2 Mask mandate,χ = 0.25,60.0,6.47,0.13
+G3 Cohorting,χ = 1,60.0,9.43,0.19
+G3 Cohorting,χ = 0.75,60.0,15.41,0.29
+G3 Cohorting,χ = 0.5,60.0,17.6,0.33
+G3 Cohorting,χ = 0.25,60.0,19.26,0.37

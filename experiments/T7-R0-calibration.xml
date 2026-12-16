@@ -1,0 +1,55 @@
+<experiments>
+  <experiment name="T7-R0-calibration" repetitions="200" runMetricsEveryStep="false">
+    <setup>random-seed behaviorspace-run-number
+setup</setup>
+    <go>go</go>
+    <timeLimit steps="240"/>
+    <metric>index-secondary-cases</metric>
+    <metric>attack-rate</metric>
+    <enumeratedValueSet variable="transmission-prob">
+      <value value="0.0097"/>
+    </enumeratedValueSet>
+    <enumeratedValueSet variable="protection-efficacy">
+      <value value="0.3"/>
+    </enumeratedValueSet>
+    <enumeratedValueSet variable="peer-influence">
+      <value value="0.5"/>
+    </enumeratedValueSet>
+    <enumeratedValueSet variable="compliance">
+      <value value="0.75"/>
+    </enumeratedValueSet>
+    <enumeratedValueSet variable="isolation-days">
+      <value value="5"/>
+    </enumeratedValueSet>
+    <enumeratedValueSet variable="exam-pressure">
+      <value value="0.5"/>
+    </enumeratedValueSet>
+    <enumeratedValueSet variable="cb-threshold">
+      <value value="2"/>
+    </enumeratedValueSet>
+    <enumeratedValueSet variable="cb-duration">
+      <value value="7"/>
+    </enumeratedValueSet>
+    <enumeratedValueSet variable="initial-immune">
+      <value value="0"/>
+    </enumeratedValueSet>
+    <enumeratedValueSet variable="index-cases">
+      <value value="1"/>
+    </enumeratedValueSet>
+    <enumeratedValueSet variable="max-days">
+      <value value="10"/>
+    </enumeratedValueSet>
+    <enumeratedValueSet variable="policy">
+      <value value="&quot;G0 Baseline&quot;"/>
+    </enumeratedValueSet>
+    <enumeratedValueSet variable="adaptive-behaviour?">
+      <value value="false"/>
+    </enumeratedValueSet>
+    <enumeratedValueSet variable="color-by">
+      <value value="&quot;disease state&quot;"/>
+    </enumeratedValueSet>
+    <enumeratedValueSet variable="show-friendships?">
+      <value value="false"/>
+    </enumeratedValueSet>
+  </experiment>
+</experiments>

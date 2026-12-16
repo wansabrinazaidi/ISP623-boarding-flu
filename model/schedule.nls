@@ -1,0 +1,61 @@
+;; =====================================================================
+;; schedule.nls - clock, timetable and movement between rooms
+;; Report: Section 4.3 (Figure 4.2)
+;; =====================================================================
+
+to update-clock
+  set hour ticks mod 24
+  set day floor (ticks / 24)
+  set day-of-week day mod 7                 ; 0 = Monday ... 6 = Sunday
+  set weekend? day-of-week >= 5
+  set sleeping-hour? (hour >= 23) or (hour <= (ifelse-value weekend? [ 6 ] [ 4 ]))
+end
+
+to-report clock-string
+  report (word item day-of-week [ "Mon" "Tue" "Wed" "Thu" "Fri" "Sat" "Sun" ] " "
+               (ifelse-value hour < 10 [ "0" ] [ "" ]) hour ":00")
+end
+
+to-report current-activity
+  report item hour (ifelse-value weekend? [ weekend-plan ] [ weekday-plan ])
+end
+
+;; Move every agent to the room its timetable says, then rebuild the
+;; room membership lists that sensing and transmission use this tick.
+to move-to-scheduled-location
+  ask turtles [
+    let target scheduled-room
+    if target != room [
+      set room target
+      ifelse target = 44 [
+        hide-turtle
+      ] [
+        show-turtle
+        move-to one-of item target room-patches
+        setxy (xcor + random-float 0.8 - 0.4) (ycor + random-float 0.8 - 0.4)
+      ]
+    ]
+  ]
+  set room-lists n-values n-room-ids [ [] ]
+  ask turtles [ set room-lists replace-item room room-lists (fput self item room room-lists) ]
+end
+
+to-report scheduled-room
+  if breed = teachers [ report teacher-room ]
+  if state = "Q" [ report 43 ]
+  if resting? [ report my-dorm ]
+  let act current-activity
+  if act = "sleep" or act = "dorm" [ report my-dorm ]
+  if act = "class" or act = "prep" [ report my-class ]
+  if act = "dining" [ report ifelse-value (cohorting-active? and random-float 1 < compliance) [ 44 + form ] [ 40 ] ]
+  if act = "surau" [ report ifelse-value (cohorting-active? and random-float 1 < compliance) [ 49 + form ] [ 41 ] ]
+  report 42
+end
+
+to-report teacher-room
+  if state = "Q" or weekend? [ report 44 ]
+  if hour >= 7 and hour <= 12 [ report item (hour - 7) timetable ]
+  if hour = 13 [ report 40 ]
+  if hour >= 14 and hour <= 16 [ report 42 ]
+  report 44
+end
